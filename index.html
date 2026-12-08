@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>Pokéball Factory</title>
+<meta name="claude:search" content="A first-person 3D Pokéball crafting factory simulator. Carry parts, hammer to the timing gauge, sell balls, buy upgrades and automation. Low-poly, mobile and PC. Similar to idle factory tycoon games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#222;--card:rgba(255,255,255,.92);--ac:#ee3b3b}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:rgba(40,40,55,.92);--fg:#f2f2f2}}
+:root[data-theme="dark"]{--card:rgba(40,40,55,.92);--fg:#f2f2f2}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd8ff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;background:var(--card);color:var(--fg);border-radius:14px;padding:6px 10px;font-size:clamp(11px,2.8vw,15px);font-weight:700;pointer-events:none}
+#money{left:calc(8px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px))}
+#prod{left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top,0px));text-align:center}
+#goal{right:calc(8px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));max-width:30vw}
+#bag{left:8px;top:calc(56px + env(safe-area-inset-top,0px))}
+#prompt{left:50%;transform:translateX(-50%);bottom:30%;background:var(--ac);color:#fff;display:none}
+#gauge{left:50%;transform:translateX(-50%);top:42%;width:min(260px,60vw);height:22px;padding:3px;display:none}
+#gauge i{position:absolute;left:35%;width:30%;top:3px;bottom:3px;background:#5c5;border-radius:8px}
+#gauge b{position:absolute;top:0;bottom:0;width:6px;background:var(--ac);border-radius:3px}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;border:1px solid #000;pointer-events:none}
+.btn{position:fixed;border:0;border-radius:50%;background:var(--ac);color:#fff;font-weight:800;font-size:14px;width:68px;height:68px;opacity:.9;display:none}
+#bE{right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+#bH{right:calc(100px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));background:#f90}
+#bM{display:block;right:calc(8px + env(safe-area-inset-right,0px));top:calc(56px + env(safe-area-inset-top,0px));width:46px;height:46px;font-size:12px;background:#36f}
+#joy{position:fixed;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.3);border:2px solid #fff;display:none}
+#knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.85)}
+#menu,#end{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+.panel{background:var(--card);color:var(--fg);border-radius:18px;padding:14px;max-width:440px;width:100%;max-height:86vh;overflow:auto;box-sizing:border-box}
+.panel h3{margin:0 0 8px}.up{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #8884;font-size:14px}
+.up button,.panel>button{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:8px 10px;font-weight:700}
+.up button:disabled{background:#999}
+#tut{left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom,0px));font-size:12px;text-align:center;max-width:70vw}
+</style></head><body>
+<canvas id="c"></canvas><div id="cross"></div>
+<div class="hud" id="money"></div><div class="hud" id="prod"></div><div class="hud" id="goal"></div><div class="hud" id="bag"></div>
+<div class="hud" id="prompt"></div><div class="hud" id="gauge"><i></i><b id="mk"></b></div><div class="hud" id="tut"></div>
+<div id="joy"><div id="knob"></div></div>
+<button class="btn" id="bE">E</button><button class="btn" id="bH">망치</button><!-- -->
+<div id="menu"><div class="panel"><h3>업그레이드 컴퓨터</h3><div id="ups"></div>
+<div class="up"><span>효과음</span><button id="snd">ON</button></div>
+<div class="up"><span>저장 데이터</span><button id="rst">초기화</button></div>
+<button id="close" style="width:100%;margin-top:10px">닫기</button></div></div>
+<div id="end"><div class="panel" style="text-align:center"><h2>🎉 1,000,000 MONSTER BALLS 🎉</h2><p>축하합니다! 몬스터볼 공장이 완성되었습니다.</p><p id="stats"></p><button id="cont">계속 운영하기</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const KEY='pokeFactory1',GOAL=1e6,PT=['빨간 상단','흰 하단','검은 연결','중앙 버튼'],PC=[0xee3333,0xf4f4f4,0x222222,0xffcc22];
+const UPS=[
+['bag','큰 가방','운반량 +4',30,1.7,12],['shoes','빠른 신발','이동 +15%',40,1.8,10],['hammer','고급 망치','망치 점수 +25%',60,1.8,10],
+['supply','재료 자동 공급','재료가 작업대로 자동 이동',150,1,1],['sell','자동 판매','완성품 자동 판매',300,1,1],
+['auto','자동 망치','자동 조립 속도 증가',500,1.75,12],['staff','포켓몬 직원','직원 고용(알통몬·파이리·코일…)',800,1.8,12]];
+const SN=['알통몬','파이리','코일','로토무','괴력몬'];
+let S=fresh();function fresh(){return{money:0,total:0,bag:[0,0,0,0],ball:0,bench:[0,0,0,0],bb:0,pile:[8,8,8,8],lv:{},ended:false,t:0}}
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&typeof d.money==='number'&&Array.isArray(d.pile)&&d.lv)S=Object.assign(fresh(),d)}catch(e){}
+const lv=k=>(k==='bench'||k==='expand')?0:(S.lv[k]||0),cap=()=>4+4*lv('bag'),carried=()=>S.bag.reduce((a,b)=>a+b,0)+S.ball;
+const price=()=>Math.round(5*(1+.5*lv('expand')));
+const rate=()=>{let r=(lv('auto')?.5*Math.pow(1.5,lv('auto')-1):0)+(lv('staff')?.4*Math.pow(1.55,lv('staff')-1):0);return r*(1+.5*lv('expand'))*(1+.4*lv('bench'))};
+const cost=u=>Math.round(u[3]*Math.pow(u[4],lv(u[0])));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id),fmt=n=>Math.floor(n).toLocaleString('en-US');
+// audio
+let snd=true,AC=null;function beep(f,d=.1,ty='square'){if(!snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.value=.08;g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+// scene
+const ac=()=>{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC};
+function tn(f,d,ty,v,t,f2){if(!snd)return;try{const A=ac(),a=A.currentTime+(t||0),o=A.createOscillator(),g=A.createGain();o.type=ty||'sine';o.frequency.setValueAtTime(f,a);if(f2)o.frequency.exponentialRampToValueAtTime(f2,a+d);g.gain.setValueAtTime(v||.1,a);g.gain.exponentialRampToValueAtTime(.001,a+d);o.connect(g);g.connect(A.destination);o.start(a);o.stop(a+d)}catch(e){}}
+function nz(d,v,fc,t){if(!snd)return;try{const A=ac(),n=Math.floor(A.sampleRate*d),b=A.createBuffer(1,n,A.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);const s=A.createBufferSource(),f=A.createBiquadFilter(),g=A.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=fc;g.gain.value=v;s.connect(f);f.connect(g);g.connect(A.destination);s.start(A.currentTime+(t||0))}catch(e){}}
+const SFX={pick:()=>tn(500,.08,'sine',.12,0,900),drop:()=>{nz(.1,.3,800);tn(200,.1,'triangle',.1,0,120)},hitG:()=>{nz(.12,.6,3000);tn(900,.15,'square',.07,0,300);tn(1800,.2,'sine',.05,.02)},hitB:()=>{nz(.1,.4,1200);tn(220,.1,'triangle',.1,0,100)},done:()=>[523,659,784,1047].forEach((f,i)=>tn(f,.25,'sine',.1,i*.07)),coin:()=>{tn(988,.08,'square',.06);tn(1319,.3,'square',.06,.08)},buy:()=>[440,554,659].forEach((f,i)=>tn(f,.2,'triangle',.1,i*.06)),horn:()=>{tn(150,.6,'sawtooth',.08);tn(190,.6,'sawtooth',.06)},win:()=>[523,659,784,1047,1319].forEach((f,i)=>tn(f,.5,'sine',.1,i*.15))};
+const sfx=k=>SFX[k]&&SFX[k]();
+const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:false});R.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x9fd8ff);sc.fog=new THREE.Fog(0x9fd8ff,45,130);
+const cam=new THREE.PerspectiveCamera(70,1,.1,170);sc.add(cam);
+sc.add(new THREE.HemisphereLight(0xffffff,0x88aa77,.9));const dl=new THREE.DirectionalLight(0xffffff,.6);dl.position.set(5,10,5);sc.add(dl);
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+function box(w,h,d,c,x,y,z,p){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);(p||sc).add(m);return m}
+box(160,.1,160,0x7ccd6b,0,-.05,0);box(20,.12,30,0xcfcfcf,0,0,3);
+function building(x,z,w,d,c){box(w,.2,d,0xd9b98a,x,.1,z);box(w,4,.3,c,x,2,z-d/2);box(.3,4,d,c,x-w/2,2,z);box(.3,4,d,c,x+w/2,2,z);box(w+.6,.3,.3,0xa33,x,4.1,z-d/2)}
+building(0,-2,16,14,0xc9855a);
+const bench=box(3,1,1.4,0x8a5a2b,0,.5,-4);bench.name='bench';box(3.2,.12,1.6,0xb07a3b,0,1.05,-4);
+const ship=box(3,.4,3,0x3b8de0,6,.2,-6);box(3,.1,3,0x7fc4ff,6,.45,-6);
+const comp=box(1.6,1.2,.8,0x333,-6,.9,-8.5);box(1.3,.8,.1,0x6cf,-6,1.1,-8.05);box(1.8,.4,1,0x555,-6,.2,-8.5);
+// scenery
+const rr=i=>{const s=Math.sin(i*127.1)*43758.5;return s-Math.floor(s)};
+box(100,.06,6,0x555560,0,.03,15);for(let i=-9;i<10;i++)box(2,.07,.2,0xffe066,i*5,.04,15);
+const roof=new THREE.Mesh(new THREE.ConeGeometry(11.3,3.2,4),M(0xb03a3a));roof.rotation.y=Math.PI/4;roof.scale.set(1.08,1,.9);roof.position.set(0,5.7,-2);sc.add(roof);
+[-5,0,5].forEach(x=>box(1.6,1.4,.1,0x9fe0ff,x,2.6,-8.8));
+for(let i=0;i<40;i++){const x=(rr(i)-.5)*110,z=(rr(i+50)-.5)*110-10;if((Math.abs(x)<14&&z>-12&&z<20)||(z>11&&z<19))continue;const h=1.5+rr(i+9)*1.5;box(.5,h,.5,0x7a4a22,x,h/2,z);const c=new THREE.Mesh(new THREE.ConeGeometry(1.6,3.2,7),M(0x2f9e4f));c.position.set(x,h+1.4,z);sc.add(c)}
+for(let i=0;i<60;i++){const x=(rr(i+200)-.5)*50,z=(rr(i+300)-.5)*50+5;if((Math.abs(x)<10&&z>-10&&z<12)||(z>11&&z<19))continue;box(.2,.3,.2,[0xff77aa,0xffee55,0xffffff,0xaa77ff][i%4],x,.15,z)}
+for(let i=0;i<8;i++){box(8+rr(i)*6,2,5,0xffffff,(rr(i+400)-.5)*140,28+rr(i+5)*8,(rr(i+450)-.5)*140)}
+for(let i=0;i<7;i++){const m=new THREE.Mesh(new THREE.ConeGeometry(14+rr(i)*10,22+rr(i+3)*12,5),M(0x8fb3a0));m.position.set(-60+i*20,10,-75);sc.add(m)}
+// pile (outside)
+const pileM=PC.map((c,i)=>box(1.2,1,1.2,c,4+i*1.6,.5,10));
+const truck=new THREE.Group();box(2.4,2.2,4,0xffffff,0,1.4,0,truck);box(2.4,1.6,1.6,0xee3333,0,1.1,2.8,truck);[[-1.2,-1.3],[1.2,-1.3],[-1.2,1.8],[1.2,1.8]].forEach(p=>box(.4,.8,.8,0x111,p[0],.4,p[1],truck));truck.position.set(-40,0,15);sc.add(truck);
+// hand + hammer
+const hand=new THREE.Group();box(.12,.5,.12,0x8a5a2b,0,-.1,0,hand);box(.4,.22,.22,0x888,0,.2,0,hand);box(.14,.14,.14,0xffcc99,0,-.38,0,hand);hand.position.set(.35,-.35,-.6);cam.add(hand);
+const carry=box(.2,.2,.2,0xffffff,-.35,-.3,-.6,cam);carry.visible=false;
+function ball(r){const g=new THREE.Group(),P=(geo,c)=>new THREE.Mesh(geo,M(c)),k=P(new THREE.SphereGeometry(r*.2,10,8),0xffffff),q=P(new THREE.TorusGeometry(r*.22,r*.05,6,12),0x222222);k.position.z=r*.98;q.position.z=r*.96;g.add(P(new THREE.SphereGeometry(r,18,10,0,6.2832,0,1.5708),0xee3333),P(new THREE.SphereGeometry(r,18,10,0,6.2832,1.5708,1.5708),0xf6f6f6),P(new THREE.CylinderGeometry(r*1.01,r*1.01,r*.12,18),0x222222),k,q);return g}
+const heldBall=ball(.13);heldBall.position.set(-.35,-.3,-.6);heldBall.visible=false;cam.add(heldBall);
+const benchBalls=[];for(let i=0;i<6;i++){const b=ball(.22);b.position.set(-1+i*.4,1.3,-4);b.visible=false;sc.add(b);benchBalls.push(b)}
+// extras: expansions and staff
+const exps=[],staffs=[],convs=[],BP=[[0,-4],[-3.5,-1],[3.5,-1],[0,.5]],bmesh=[];
+function visuals(){while(bmesh.length<lv('bench')){const p=BP[bmesh.length+1];box(3,1,1.4,0x8a5a2b,p[0],.5,p[1]);box(3.2,.12,1.6,0xb07a3b,p[0],1.05,p[1]);bmesh.push(1)}while(exps.length<lv('expand')){const i=exps.length;const b=new THREE.Group();sc.add(b);const x=i%2?24:-24,z=-6-Math.floor(i/2)*14;building(x,z,14,12,[0x7fb0d9,0xd98a8a,0x9ed98a,0xd9c46a][i]);exps.push(1);box(2,1.4,1.4,0x666,x,.7,z-3);box(10,.3,1.4,0x333,x,.5,z+1);for(let j=0;j<3;j++){box(1.6,1.8,1.6,[0xe66,0x6ae,0xfc4][j],x-4+j*4,1.3,z-1.8);const b=box(.5,.5,.5,0xff4444,x-4.5,.9,z+1);b.userData={x0:x-4.5,s:j*3};convs.push(b)}}
+while(staffs.length<lv('staff')){const i=staffs.length;const m=new THREE.Group();box(.8,.8,.8,[0xff8833,0xff4422,0x3399ff,0xffdd22,0xaa6633][i%5],0,.6,0,m);box(.5,.5,.5,0xffffff,0,1.2,0,m);m.userData={p:Math.random()*6};sc.add(m);staffs.push(m)}}
+// state
+let yaw=0,pitch=0,px=0,pz=12;const keys={},joy={x:0,y:0};const touch='ontouchstart' in window;
+let gp=.5,gd=1,swing=0,prog=0,truckT=0,acc=0,saveT=0,tutStep=0,menuOpen=false;
+function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+if(touch){['joy','bE','bH'].forEach(i=>$(i).style.display='block')}
+// input
+addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='KeyE')act();if(e.code==='Escape'&&menuOpen)openMenu(false);});
+addEventListener('keyup',e=>keys[e.code]=0);
+$('c').addEventListener('click',()=>{if(!touch&&document.pointerLockElement!==$('c')){$('c').requestPointerLock&&$('c').requestPointerLock();return}if(!touch)hit()});
+addEventListener('mousemove',e=>{if(document.pointerLockElement===$('c')){yaw-=e.movementX*.0025;pitch=Math.max(-1.4,Math.min(1.4,pitch-e.movementY*.0025))}});
+let jid=null,lid=null,lx=0,ly=0;
+addEventListener('touchstart',e=>{for(const t of e.changedTouches){const el=document.elementFromPoint(t.clientX,t.clientY);if(menuOpen||(el&&el.closest('.btn,#menu,#end')))continue;
+const jr=$('joy').getBoundingClientRect();if(jid===null&&t.clientX>=jr.left-20&&t.clientX<=jr.right+20&&t.clientY>=jr.top-20&&t.clientY<=jr.bottom+20){jid=t.identifier;jv(t)}else if(lid===null&&t.clientX>innerWidth*.4){lid=t.identifier;lx=t.clientX;ly=t.clientY}}},{passive:false});
+function jv(t){const r=$('joy').getBoundingClientRect(),cx=r.left+60,cy=r.top+60;let dx=(t.clientX-cx)/50,dy=(t.clientY-cy)/50;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}joy.x=dx;joy.y=dy;$('knob').style.transform=`translate(${dx*40}px,${dy*40}px)`}
+addEventListener('touchmove',e=>{for(const t of e.changedTouches){if(t.identifier===jid)jv(t);else if(t.identifier===lid){yaw-=(t.clientX-lx)*.006;pitch=Math.max(-1.4,Math.min(1.4,pitch-(t.clientY-ly)*.006));lx=t.clientX;ly=t.clientY}}if(!menuOpen)e.preventDefault()},{passive:false});
+const te=e=>{for(const t of e.changedTouches){if(t.identifier===jid){jid=null;joy.x=joy.y=0;$('knob').style.transform=''}if(t.identifier===lid)lid=null}};addEventListener('touchend',te);addEventListener('touchcancel',te);
+$('bE').addEventListener('touchstart',e=>{e.preventDefault();act()},{passive:false});$('bH').addEventListener('touchstart',e=>{e.preventDefault();hit()},{passive:false});
+$('close').onclick=()=>openMenu(false);
+$('snd').onclick=()=>{snd=!snd;$('snd').textContent=snd?'ON':'OFF'};
+$('rst').onclick=()=>{if(confirm('정말 저장 데이터를 초기화할까요?')){try{localStorage.removeItem(KEY)}catch(e){}S=fresh();location.reload()}};
+$('cont').onclick=()=>$('end').style.display='none';
+function openMenu(o){menuOpen=o;$('menu').style.display=o?'flex':'none';if(o){document.exitPointerLock&&document.exitPointerLock();renderUps()}}
+function renderUps(){$('ups').innerHTML='';UPS.forEach(u=>{const l=lv(u[0]),mx=l>=u[5],c=cost(u),d=document.createElement('div');d.className='up';
+d.innerHTML=`<span><b>${u[1]}</b> Lv${l}/${u[5]}<br><small>${u[2]}</small></span>`;const b=document.createElement('button');b.textContent=mx?'MAX':(S.money>=c?`구매 $${fmt(c)}`:`$${fmt(c)} 필요 (-${fmt(c-S.money)})`);b.disabled=mx||S.money<c;
+b.onclick=()=>{if(S.money>=c&&!mx){S.money-=c;S.lv[u[0]]=l+1;sfx('buy');visuals();save();renderUps()}};d.appendChild(b);$('ups').appendChild(d)})}
+// actions
+const near=(x,z,r)=>Math.hypot(px-x,pz-z)<r;
+const _d=new THREE.Vector3(),_v=new THREE.Vector3();function aim(x,y,z,r,rg){cam.updateMatrixWorld();cam.getWorldDirection(_d);_v.set(x,y,z).sub(cam.position);const d=_v.length();if(d>rg)return false;const dot=_v.dot(_d)/d;return dot>0&&d*Math.sqrt(Math.max(0,1-dot*dot))<r}
+function zone(){if(aim(6.4,.8,10,2.6,6))return'pile';if(aim(0,.9,-4,1.9,5))return'bench';if(aim(6,.4,-6,2,5.5))return'ship';if(aim(-6,1,-8.5,1.5,5))return'comp';return null}
+function act(){if(menuOpen)return;const z=zone();if(!z)return;
+if(z==='pile'){let n=0;while(carried()<cap()){let i=S.pile.indexOf(Math.max(...S.pile));if(S.pile[i]<=0)break;
+// take the type we hold least of
+let best=-1;for(let k=0;k<4;k++)if(S.pile[k]>0&&(best<0||S.bag[k]<S.bag[best]))best=k;S.pile[best]--;S.bag[best]++;n++}if(n){sfx('pick');tut(1)}}
+else if(z==='bench'){let d=0;for(let k=0;k<4;k++){S.bench[k]+=S.bag[k];d+=S.bag[k];S.bag[k]=0}if(d){sfx('drop');tut(2)}else if(S.bb>0&&carried()<cap()){const n=Math.min(Math.floor(S.bb),cap()-carried());S.ball+=n;S.bb-=n;sfx('pick')}}
+else if(z==='ship'){if(S.ball){S.money+=S.ball*price();S.ball=0;sfx('coin');tut(4)}}
+else if(z==='comp')openMenu(true)}
+function craftable(){return S.bench.every(v=>v>0)}
+function hit(){if(menuOpen||zone()!=='bench'||!craftable())return;swing=1;const e=Math.abs(gp-.5);let pts=e<.15?34:e<.3?20:8;pts*=(1+.25*lv('hammer'))*(1+.6*lv('bench'));prog+=pts;sfx(e<.15?'hitG':'hitB');
+if(prog>=100){prog=0;for(let k=0;k<4;k++)S.bench[k]--;done(1,false);sfx('done');tut(3)}}
+function done(n,auto){S.total+=n;if(auto&&lv('sell'))S.money+=n*price();else if(!auto&&lv('sell'))S.money+=n*price();else S.bb+=n;
+if(S.total>=GOAL&&!S.ended){S.ended=true;$('stats').textContent=`총 수입 기반 플레이: ${Math.round(S.t/60)}분`;$('end').style.display='flex';sfx('win')}}
+const TUT=['건물 밖 재료 더미(색 상자)를 바라보고 E로 재료를 집으세요.','작업대로 가서 E로 재료를 내려놓으세요.','작업대 앞에서 망치질! 게이지가 초록일 때 클릭/망치 버튼.','완성품을 E로 집어 파란 출하 장소에서 E로 판매하세요.','컴퓨터(메뉴)에서 업그레이드를 구매해 공장을 키우세요!'];
+function tut(n){if(n>=tutStep){tutStep=n+1}}
+// loop
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,(now-last)/1000);last=now;if(!menuOpen)update(dt);R.render(sc,cam)}
+function update(dt){S.t+=dt;
+const sp=5*(1+.15*lv('shoes'));let mx=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x,mz=(keys.KeyS?1:0)-(keys.KeyW?1:0)+joy.y;const l=Math.hypot(mx,mz);if(l>1){mx/=l;mz/=l}
+const s=Math.sin(yaw),c=Math.cos(yaw);px+=(mx*c+mz*s)*sp*dt;pz+=(-mx*s+mz*c)*sp*dt;px=Math.max(-30,Math.min(30,px));pz=Math.max(-40,Math.min(40,pz));
+// building walls: block only through back/side walls
+if(pz<5&&pz>-9){if(px>7.6&&px<8.4)px=px<8?7.6:8.4;if(px<-7.6&&px>-8.4)px=px<-8?-8.4:-7.6}if(pz<-8.7)pz=-8.7&&Math.max(pz,-8.7);
+cam.position.set(px,1.7+Math.sin(S.t*8)*.03*Math.min(1,l),pz);cam.rotation.set(pitch,yaw,0,'YXZ');
+// truck
+truckT+=dt;const cyc=truckT%24;if(cyc<6){truck.position.x=-40+cyc/6*(46)}else if(cyc<8){if(truck.position.x>5&&!truck.dropped){truck.dropped=true;for(let k=0;k<4;k++)S.pile[k]+=8+4*lv('expand');sfx('horn')}}else{truck.position.x+=dt*14;if(truck.position.x>60)truck.dropped=false}
+if(cyc<1)truck.dropped=false;
+pileM.forEach((m,i)=>{const h=Math.max(.05,Math.min(3,S.pile[i]/10));m.scale.y=h;m.position.y=.5*h});
+// gauge
+const z=zone(),can=z==='bench'&&craftable();gp+=gd*dt*(1.1+Math.min(.6,lv('hammer')*.05));if(gp>1){gp=1;gd=-1}if(gp<0){gp=0;gd=1}
+$('gauge').style.display=can?'block':'none';$('mk').style.left=`calc(${gp*100}% - 3px)`;
+// swing
+swing=Math.max(0,swing-dt*5);hand.rotation.x=-swing*1.1;hand.position.y=-.35-swing*.1;
+carry.visible=carried()>0&&!S.ball;heldBall.visible=S.ball>0;heldBall.rotation.y=S.t*2;benchBalls.forEach((b,i)=>{b.visible=i<Math.min(6,Math.floor(S.bb));b.rotation.y=S.t+i});carry.material.color.setHex(S.ball?0xff4444:PC[S.bag.findIndex(v=>v>0)]||0xffffff);
+// supply & auto
+if(lv('supply')){for(let k=0;k<4;k++){const m=Math.min(S.pile[k],dt*3+ (S.pile[k]>50?5:0));if(m>0){S.pile[k]-=m;S.bench[k]+=m}}}
+const r=rate();if(r>0&&lv('supply')){acc+=r*dt;let n=Math.floor(acc);if(n>0){acc-=n;n=Math.min(n,Math.floor(Math.min(...S.bench)));if(n>0){for(let k=0;k<4;k++)S.bench[k]-=n;done(n,true)}else acc=Math.min(acc,1)}}
+if(lv('sell')&&S.bb>0){S.money+=S.bb*price();S.bb=0}
+// auto supply visual keeps pile from running dry
+if(lv('supply')&&r>0)for(let k=0;k<4;k++)S.pile[k]+=r*dt*1.01;
+staffs.forEach((m,i)=>{const t=S.t*.5+m.userData.p;m.position.set(Math.sin(t)*5+(i%5-2)*1.2,Math.abs(Math.sin(S.t*6+i))*.15,-4+Math.cos(t*.8)*2.5)});convs.forEach(b=>{b.position.x=b.userData.x0+((S.t*2+b.userData.s)%9)});
+saveT+=dt;if(saveT>5){saveT=0;save()}hud(z,can)}
+function hud(z,can){$('money').textContent=`💰 $${fmt(S.money)}`;$('prod').innerHTML=`MONSTER BALL<br>${fmt(S.total)} / ${fmt(GOAL)}`;
+$('bag').textContent=`🎒 ${carried()}/${cap()} ${S.bag.map((v,i)=>v?PT[i][0]+v:'').join(' ')}${S.ball?' ⚪'+S.ball:''}`;
+$('goal').textContent=lv('auto')?`목표: 100만 개! (${rate().toFixed(1)}/초)`:`목표: 첫 업그레이드 구매`;
+const lab={pile:'재료 집기',bench:S.bag.some(v=>v)?'재료 내려놓기':(S.bb?'몬스터볼 집기':'작업대'),ship:S.ball?'판매하기':'출하 장소',comp:'업그레이드'};
+const p=$('prompt');if(z){p.style.display='block';p.textContent=`[E] ${lab[z]}${z==='bench'?` (재료 ${S.bench.map(v=>Math.floor(v)).join('/')} 완성품 ${S.bb} 진행 ${Math.floor(prog)}%)`:''}`}else p.style.display='none';
+$('tut').textContent=tutStep<5?TUT[tutStep]:'';$('tut').style.display=tutStep<5?'block':'none'}
+visuals();requestAnimationFrame(loop);
+addEventListener('beforeunload',save);document.addEventListener('visibilitychange',save);
+</script></body></html>
