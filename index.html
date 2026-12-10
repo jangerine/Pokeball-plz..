@@ -183,9 +183,7 @@ const near=(x,z,r)=>Math.hypot(px-x,pz-z)<r;
 const _d=new THREE.Vector3(),_v=new THREE.Vector3();function aim(x,y,z,r,rg){cam.updateMatrixWorld();cam.getWorldDirection(_d);_v.set(x,y,z).sub(cam.position);const d=_v.length();if(d>rg)return false;const dot=_v.dot(_d)/d;return dot>0&&d*Math.sqrt(Math.max(0,1-dot*dot))<r}
 function zone(){if(aim(6.4,.8,10,2.6,6))return'pile';if(aim(0,.9,-4,1.9,5))return'bench';if(aim(6,.4,-6,2,5.5))return'ship';if(aim(-6,1,-8.5,1.5,5))return'comp';return null}
 function act(){if(menuOpen)return;const z=zone();if(!z)return;
-if(z==='pile'){let n=0;while(carried()<cap()){let i=S.pile.indexOf(Math.max(...S.pile));if(S.pile[i]<=0)break;
-// take the type we hold least of
-let best=-1;for(let k=0;k<3;k++)if(S.pile[k]>0&&(best<0||S.bag[k]<S.bag[best]))best=k;S.pile[best]--;S.bag[best]++;n++}if(n){sfx('pick');tut(1)}}
+if(z==='pile'){if(carried()<cap()){let k=[0,1,2].find(i=>aim(4.4+i*2,.5,10,.9,6.5)&&S.pile[i]>=1);if(k===undefined)for(let j=0;j<3;j++)if(S.pile[j]>=1&&(k===undefined||S.bag[j]<S.bag[k]))k=j;if(k!==undefined){S.pile[k]--;S.bag[k]++;sfx('pick');tut(1)}}}
 else if(z==='bench'){let d=0;for(let k=0;k<3;k++){S.bench[k]+=S.bag[k];d+=S.bag[k];S.bag[k]=0}if(d){sfx('drop');tut(2)}else if(S.bb>0&&carried()<cap()){const n=Math.min(Math.floor(S.bb),cap()-carried());S.ball+=n;S.bb-=n;sfx('pick')}}
 else if(z==='ship'){if(S.ball){S.money+=S.ball*price();S.ball=0;sfx('coin');tut(4)}}
 else if(z==='comp')openMenu(true)}
@@ -226,7 +224,7 @@ saveT+=dt;if(saveT>5){saveT=0;save()}hud(z,can)}
 function hud(z,can){$('money').textContent=`💰 $${fmt(S.money)}`;$('prod').innerHTML=`MONSTER BALL<br>${fmt(S.total)} / ${fmt(GOAL)}`;
 $('bag').textContent=`🎒 ${carried()}/${cap()} ${S.bag.map((v,i)=>v?PT[i][0]+v:'').join(' ')}${S.ball?' ⚪'+S.ball:''}`;
 $('goal').textContent=lv('auto')?`목표: 100만 개! (${rate().toFixed(1)}/초)`:`목표: 첫 업그레이드 구매`;
-const lab={pile:'재료 집기',bench:S.bag.some(v=>v)?'재료 내려놓기':(S.bb?'몬스터볼 집기':'작업대'),ship:S.ball?'판매하기':'출하 장소',comp:'업그레이드'};
+const lab={pile:'재료 1개 집기',bench:S.bag.some(v=>v)?'재료 내려놓기':(S.bb?'몬스터볼 집기':'작업대'),ship:S.ball?'판매하기':'출하 장소',comp:'업그레이드'};
 const p=$('prompt');if(z){p.style.display='block';p.textContent=`[E] ${lab[z]}${z==='bench'?` (재료 ${S.bench.map(v=>Math.floor(v)).join('/')} 완성품 ${S.bb} 진행 ${Math.floor(prog)}%)`:''}`}else p.style.display='none';
 $('tut').textContent=tutStep<5?TUT[tutStep]:'';$('tut').style.display=tutStep<5?'block':'none'}
 visuals();requestAnimationFrame(loop);
