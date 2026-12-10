@@ -49,13 +49,13 @@ const KEY='pokeFactory2',GOAL=1e6,PT=['빨간 위껍질','회색 연결부','흰
 const UPS=[
 ['bag','큰 가방','운반량 +4',30,1.7,12],['shoes','빠른 신발','이동 +15%',40,1.8,10],['hammer','고급 망치','망치 점수 +25%',60,1.8,10],
 ['supply','재료 자동 공급','재료가 작업대로 자동 이동',150,1,1],['sell','자동 판매','완성품 자동 판매',300,1,1],
-['auto','자동 망치','자동 조립 속도 증가',500,1.75,12],['staff','포켓몬 직원','직원 고용(알통몬·파이리·코일…)',800,1.8,12]];
+['auto','자동 망치','자동 조립 속도 증가',200,1.8,14],['staff','포켓몬 직원','직원 고용(알통몬·파이리·코일…)',500,1.7,14],['ball','볼 업그레이드','',4000,15,3]];
 const SN=['알통몬','파이리','코일','로토무','괴력몬'];
 let S=fresh();function fresh(){return{money:0,total:0,bag:[0,0,0],ball:0,bench:[0,0,0],bb:0,pile:[8,8,8],lv:{},ended:false,t:0}}
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&typeof d.money==='number'&&Array.isArray(d.pile)&&d.lv)S=Object.assign(fresh(),d)}catch(e){}
 const lv=k=>(k==='bench'||k==='expand')?0:(S.lv[k]||0),cap=()=>4+4*lv('bag'),carried=()=>S.bag.reduce((a,b)=>a+b,0)+S.ball;
-const price=()=>Math.round(5*(1+.5*lv('expand')));
-const rate=()=>{let r=(lv('auto')?.5*Math.pow(1.5,lv('auto')-1):0)+(lv('staff')?.4*Math.pow(1.55,lv('staff')-1):0);return r*(1+.5*lv('expand'))*(1+.4*lv('bench'))};
+const price=()=>TPRICE[Math.min(3,lv('ball'))];
+const rate=()=>(lv('auto')?.6*Math.pow(1.45,lv('auto')-1):0)+(lv('staff')?.5*Math.pow(1.55,lv('staff')-1):0);
 const cost=u=>Math.round(u[3]*Math.pow(u[4],lv(u[0])));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id),fmt=n=>Math.floor(n).toLocaleString('en-US');
@@ -71,6 +71,11 @@ const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});R.setPixelRatio(
 const sc=new THREE.Scene();sc.background=new THREE.Color(0xb8bdb2).convertSRGBToLinear();sc.fog=new THREE.Fog(new THREE.Color(0xb8bdb2).convertSRGBToLinear(),35,120);
 const cam=new THREE.PerspectiveCamera(70,1,.1,170);sc.add(cam);
 sc.add(new THREE.HemisphereLight(0xcfd8e0,0x4a4a40,.6));const dl=new THREE.DirectionalLight(0xfff1d6,1.1);dl.position.set(18,30,14);dl.castShadow=true;dl.shadow.mapSize.set(1024,1024);const shc=dl.shadow.camera;shc.left=-26;shc.right=26;shc.top=26;shc.bottom=-26;shc.near=1;shc.far=80;dl.shadow.bias=-.0006;sc.add(dl);
+const domeMats=[],ballTops=[],ballMarks=[],TPRICE=[5,20,70,200];
+const BT=[{n:'몬스터볼',c:'빨간',top:0xee3333,mark:0},{n:'슈퍼볼',c:'파란',top:0x2a6fd8,mark:0xee3333},{n:'하이퍼볼',c:'검은',top:0x2a2a2e,mark:0xf0c020},{n:'마스터볼',c:'보라',top:0x7a3fb0,mark:0xff7ac8}];
+const mc=c=>{const k=new THREE.Color(c),g=(k.r+k.g+k.b)/3;k.lerp(new THREE.Color(g,g,g),.32);return k.multiplyScalar(.88).convertSRGBToLinear()};
+function applyTier(){const t=Math.min(3,lv('ball')),d=BT[t];domeMats.forEach(m=>m.color.copy(mc(d.top)));ballTops.forEach(m=>m.color.copy(mc(d.top)));ballMarks.forEach(m=>{m.visible=t>0;if(t>0)m.material.color.copy(mc(d.mark))});PT[0]=d.c+' 위껍질'}
+function ballDesc(){const l=Math.min(3,lv('ball'));return l>=3?'최고 등급: 마스터볼':`다음 볼: ${BT[l+1].n} (판매가 ×${+(TPRICE[l+1]/TPRICE[l]).toFixed(1)}, 재료 색도 바뀜)`}
 const M=c=>{const k=new THREE.Color(c),g=(k.r+k.g+k.b)/3,mt=(Math.max(k.r,k.g,k.b)-Math.min(k.r,k.g,k.b)<.06&&g>.12&&g<.7);k.lerp(new THREE.Color(g,g,g),.32);k.multiplyScalar(.88).convertSRGBToLinear();return new THREE.MeshStandardMaterial({color:k,roughness:mt?.45:.85,metalness:mt?.35:.05})};
 function box(w,h,d,c,x,y,z,p){const m=new THREE.Mesh(rgeo(w,h,d),M(c));m.castShadow=m.receiveShadow=true;m.position.set(x,y,z);(p||sc).add(m);return m}
 tbox(160,.1,160,tex(128,128,(g,w,h)=>{g.fillStyle='#59603f';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=['#4a5236','#6a7048','#525a3a','#7a7650'][i%4];g.fillRect((i*53)%w,(i*29+i*i)%h,2,3)}},40,40),0,-.05,0);
@@ -81,7 +86,7 @@ const woodT=(rx,ry)=>tex(64,64,(g,w,h)=>{g.fillStyle='#7d7f78';g.fillRect(0,0,w,
 function tbox(w,h,d,t,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.8,roughness:.9}));m.castShadow=m.receiveShadow=true;m.position.set(x,y,z);sc.add(m);return m}
 function cyl(r,h,c,x,y,z,p,rz){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,14),M(c));m.castShadow=m.receiveShadow=true;m.position.set(x,y,z);if(rz)m.rotation.z=Math.PI/2;(p||sc).add(m);return m}
 const rgc={};function rgeo(w,h,d){const k=[w,h,d].join();if(rgc[k])return rgc[k];const r=Math.min(.04,Math.min(w,h,d)*.2),a=w/2-r,b=h/2-r,c=r*1.2,s=new THREE.Shape();s.moveTo(-a+c,-b);s.lineTo(a-c,-b);s.quadraticCurveTo(a,-b,a,-b+c);s.lineTo(a,b-c);s.quadraticCurveTo(a,b,a-c,b);s.lineTo(-a+c,b);s.quadraticCurveTo(-a,b,-a,b-c);s.lineTo(-a,-b+c);s.quadraticCurveTo(-a,-b,-a+c,-b);const g=new THREE.ExtrudeGeometry(s,{depth:d-2*r,bevelEnabled:true,bevelThickness:r,bevelSize:r,bevelSegments:2,curveSegments:3});g.translate(0,0,-(d-2*r)/2);return rgc[k]=g}
-function part(k,s){s=s||1;let m;if(k===1)m=new THREE.Mesh(rgeo(.2*s,.12*s,.16*s),M(0x6a7078));else{const r=.3*s,mt=M(k===0?0xff2a2a:0xf2f2f2);mt.side=THREE.DoubleSide;mt.roughness=.3;mt.metalness=0;m=new THREE.Mesh(k===0?new THREE.SphereGeometry(r,16,8,0,6.2832,0,1.5708):new THREE.SphereGeometry(r,16,8,0,6.2832,1.5708,1.5708),mt)}m.castShadow=true;return m}
+function part(k,s){s=s||1;let m;if(k===1)m=new THREE.Mesh(rgeo(.2*s,.12*s,.16*s),M(0x6a7078));else{const r=.3*s,mt=M(k===0?0xff2a2a:0xf2f2f2);mt.side=THREE.DoubleSide;mt.roughness=.3;mt.metalness=0;if(k===0)domeMats.push(mt);m=new THREE.Mesh(k===0?new THREE.SphereGeometry(r,16,8,0,6.2832,0,1.5708):new THREE.SphereGeometry(r,16,8,0,6.2832,1.5708,1.5708),mt)}m.castShadow=true;return m}
 function sph(r,c,x,y,z,p){const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),M(c));m.castShadow=m.receiveShadow=true;m.position.set(x,y,z);(p||sc).add(m);return m}
 function label(txt,bg,fg,pw,ph,fs){const fn=(g,W,H)=>{g.fillStyle=bg;g.fillRect(0,0,W,H);g.strokeStyle=fg;g.lineWidth=4;g.strokeRect(3,3,W-6,H-6);g.fillStyle=fg;g.font=(fs||24)+'px Jua,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,W/2,H/2)};const hh=Math.round(256*ph/pw),t=tex(256,hh,fn,1,1);if(document.fonts)document.fonts.load('24px Jua','한글ABC').then(()=>{fn(t.image.getContext('2d'),256,hh);t.needsUpdate=true}).catch(()=>{});return new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMaterial({map:t}))}
 function building(x,z,w,d,c){tbox(w,.2,d,woodT(w/3,d/3),x,.1,z);tbox(w,4,.3,brickT(w/3,1.3),x,2,z-d/2);tbox(.3,4,d,brickT(d/3,1.3),x-w/2,2,z);tbox(.3,4,d,brickT(d/3,1.3),x+w/2,2,z);box(w+.6,.3,.5,0x9c9d8c,x,4.1,z-d/2);box(w+.6,.4,.5,0x9c9d8c,x,.2,z-d/2);[-1,1].forEach(s=>box(.6,4.2,.6,0x9c9d8c,x+s*w/2,2.1,z+d/2));box(w,.8,.5,0x9c9d8c,x,3.6,z+d/2)}
@@ -150,7 +155,7 @@ const gl=sph(.085,0xe0b890,0,-.12,0,hand);gl.scale.set(1,.9,1.05);[-.06,-.02,.02
 cyl(.075,.7,0xb3342f,0,-.55,.02,hand);
 hand.position.set(.3,-.2,-.55);hand.scale.setScalar(.72);cam.add(hand);
 const carry=box(.2,.2,.2,0xffffff,-.35,-.3,-.6,cam);carry.visible=false;
-function ball(r){const g=new THREE.Group(),P=(geo,c)=>new THREE.Mesh(geo,M(c)),k=P(new THREE.SphereGeometry(r*.2,10,8),0xffffff),q=P(new THREE.TorusGeometry(r*.22,r*.05,6,12),0x222222);k.position.z=r*.98;q.position.z=r*.96;g.add(P(new THREE.SphereGeometry(r,18,10,0,6.2832,0,1.5708),0xee3333),P(new THREE.SphereGeometry(r,18,10,0,6.2832,1.5708,1.5708),0xf6f6f6),P(new THREE.CylinderGeometry(r*1.01,r*1.01,r*.12,18),0x222222),k,q);return g}
+function ball(r){const g=new THREE.Group(),P=(geo,c)=>new THREE.Mesh(geo,M(c)),k=P(new THREE.SphereGeometry(r*.2,10,8),0xffffff),q=P(new THREE.TorusGeometry(r*.22,r*.05,6,12),0x222222);k.position.z=r*.98;q.position.z=r*.96;const tp=P(new THREE.SphereGeometry(r,18,10,0,6.2832,0,1.5708),0xee3333);ballTops.push(tp.material);for(let a=0;a<4;a++){const an2=Math.PI/4+a*Math.PI/2,mk=P(new THREE.SphereGeometry(r*.13,8,6),0xee3333);mk.position.set(Math.sin(an2)*r*.78,r*.62,Math.cos(an2)*r*.78);mk.scale.y=.5;mk.visible=false;ballMarks.push(mk);g.add(mk)}g.add(tp,P(new THREE.SphereGeometry(r,18,10,0,6.2832,1.5708,1.5708),0xf6f6f6),P(new THREE.CylinderGeometry(r*1.01,r*1.01,r*.12,18),0x222222),k,q);return g}
 const heldParts=[0,1,2].map(k=>{const m=part(k,.9);m.position.set(-.35,-.3,-.6);m.visible=false;cam.add(m);return m});const heldBall=ball(.13);heldBall.position.set(-.35,-.3,-.6);heldBall.visible=false;cam.add(heldBall);
 const benchBalls=[];for(let i=0;i<6;i++){const b=ball(.15);b.position.set(.58+(i%3)*.32,.41,-4.57+Math.floor(i/3)*.34);b.visible=false;sc.add(b);benchBalls.push(b)}
 // extras: expansions and staff
@@ -183,8 +188,8 @@ $('rst').onclick=()=>{if(confirm('정말 저장 데이터를 초기화할까요?
 $('cont').onclick=()=>$('end').style.display='none';
 function openMenu(o){menuOpen=o;$('menu').style.display=o?'flex':'none';if(o){document.exitPointerLock&&document.exitPointerLock();renderUps()}}
 function renderUps(){$('ups').innerHTML='';UPS.forEach(u=>{const l=lv(u[0]),mx=l>=u[5],c=cost(u),d=document.createElement('div');d.className='up';
-d.innerHTML=`<span><b>${u[1]}</b> Lv${l}/${u[5]}<br><small>${u[2]}</small></span>`;const b=document.createElement('button');b.textContent=mx?'MAX':(S.money>=c?`구매 $${fmt(c)}`:`$${fmt(c)} 필요 (-${fmt(c-S.money)})`);b.disabled=mx||S.money<c;
-b.onclick=()=>{if(S.money>=c&&!mx){S.money-=c;S.lv[u[0]]=l+1;sfx('buy');visuals();save();renderUps()}};d.appendChild(b);$('ups').appendChild(d)})}
+d.innerHTML=`<span><b>${u[1]}</b> Lv${l}/${u[5]}<br><small>${u[0]==='ball'?ballDesc():u[2]}</small></span>`;const b=document.createElement('button');b.textContent=mx?'MAX':(S.money>=c?`구매 $${fmt(c)}`:`$${fmt(c)} 필요 (-${fmt(c-S.money)})`);b.disabled=mx||S.money<c;
+b.onclick=()=>{if(S.money>=c&&!mx){S.money-=c;S.lv[u[0]]=l+1;sfx('buy');visuals();applyTier();save();renderUps()}};d.appendChild(b);$('ups').appendChild(d)})}
 // actions
 const near=(x,z,r)=>Math.hypot(px-x,pz-z)<r;
 const _d=new THREE.Vector3(),_v=new THREE.Vector3();function aim(x,y,z,r,rg){cam.updateMatrixWorld();cam.getWorldDirection(_d);_v.set(x,y,z).sub(cam.position);const d=_v.length();if(d>rg)return false;const dot=_v.dot(_d)/d;return dot>0&&d*Math.sqrt(Math.max(0,1-dot*dot))<r}
@@ -197,7 +202,7 @@ else if(z==='comp')openMenu(true)}
 function craftable(){return S.bench.every(v=>v>0)}
 function nearAnvil(){return Math.hypot(px+.9,pz+4.4)<2.8}
 function hit(){if(menuOpen||hs>=0||zone()!=='bench'||!craftable()||!nearAnvil())return;hs=0;pend=Math.abs(gp-.5)<.15?1:0}
-function impact(){if(!craftable())return;const ok=pend;let pts=ok?34:0;if(ok){burst(14,0xffb030);burst(6,0xfff0a0);flash.intensity=2.5}else burst(4,0x888880);shake=.03;kick=1;pts*=(1+.25*lv('hammer'));prog+=pts;sfx(ok?'hitG':'hitB');
+function impact(){if(!craftable())return;const ok=pend;let pts=ok?34:0;if(ok){burst(14,0xffb030);burst(6,0xfff0a0);flash.intensity=2.5}else burst(4,0x888880);shake=.03;kick=1;pts*=(1+.25*lv('hammer'))/[1,1.25,1.6,2][Math.min(3,lv('ball'))];prog+=pts;sfx(ok?'hitG':'hitB');
 if(prog>=100){prog=0;for(let k=0;k<3;k++)S.bench[k]--;done(1,false);sfx('done');tut(3)}}
 function done(n,auto){S.total+=n;if(auto&&lv('sell'))S.money+=n*price();else if(!auto&&lv('sell'))S.money+=n*price();else S.bb+=n;
 if(S.total>=GOAL&&!S.ended){S.ended=true;$('stats').textContent=`총 수입 기반 플레이: ${Math.round(S.t/60)}분`;$('end').style.display='flex';sfx('win')}}
@@ -223,19 +228,19 @@ $('gauge').style.display=can?'block':'none';$('mk').style.left=`calc(${gp*100}% 
 if(hs>=0){const hp=hs;hs+=dt;if(hp<.26&&hs>=.26)impact();const L=(a,b,k)=>a+(b-a)*k;let rx,x,y,z;if(hs<.15){const k=hs/.15,e=k*k*(3-2*k);rx=L(-.25,.55,e);x=L(.3,.28,e);y=L(-.2,-.1,e);z=L(-.55,-.48,e)}else if(hs<.26){const k=(hs-.15)/.11,e=k*k;rx=L(.55,-1.3,e);x=L(.28,.12,e);y=L(-.1,-.26,e);z=L(-.48,-.72,e)}else if(hs<.62){const k=(hs-.26)/.36,e=1-(1-k)*(1-k);rx=L(-1.3,-.25,e);x=L(.12,.3,e);y=L(-.26,-.2,e);z=L(-.72,-.55,e)}else{hs=-1;rx=-.25;x=.3;y=-.2;z=-.55}hand.rotation.x=rx;hand.position.set(x,y,z)}else{hand.rotation.x=-.25;hand.position.set(.3,-.2,-.55)}
 carry.visible=false;const fk=S.ball?-1:S.bag.findIndex(v=>v>0);heldParts.forEach((m,k)=>{m.visible=k===fk;m.rotation.y=S.t*2});heldBall.visible=S.ball>0;heldBall.rotation.y=S.t*2;benchBalls.forEach((b,i)=>{b.visible=i<Math.min(6,Math.floor(S.bb));b.rotation.y=S.t+i});carry.material.color.setHex(S.ball?0xff4444:PC[S.bag.findIndex(v=>v>0)]||0xffffff);
 // supply & auto
-if(lv('supply')){for(let k=0;k<3;k++){const m=Math.min(S.pile[k],dt*3+ (S.pile[k]>50?5:0));if(m>0){S.pile[k]-=m;S.bench[k]+=m}}}
+if(lv('supply')){for(let k=0;k<3;k++){const m=Math.min(S.pile[k],dt*3+rate()*dt*1.2);if(m>0){S.pile[k]-=m;S.bench[k]+=m}}}
 const r=rate();if(r>0&&lv('supply')){acc+=r*dt;let n=Math.floor(acc);if(n>0){acc-=n;n=Math.min(n,Math.floor(Math.min(...S.bench)));if(n>0){for(let k=0;k<3;k++)S.bench[k]-=n;done(n,true)}else acc=Math.min(acc,1)}}
 if(lv('sell')&&S.bb>0){S.money+=S.bb*price();S.bb=0}
 // auto supply visual keeps pile from running dry
 if(lv('supply')&&r>0)for(let k=0;k<3;k++)S.pile[k]+=r*dt*1.01;
 staffs.forEach((m,i)=>{const t=S.t*.5+m.userData.p;m.position.set(Math.sin(t)*5+(i%5-2)*1.2,Math.abs(Math.sin(S.t*6+i))*.15,-4+Math.cos(t*.8)*2.5)});convs.forEach(b=>{b.position.x=b.userData.x0+((S.t*2+b.userData.s)%9)});sparks.forEach(m=>{const u=m.userData;if(u.l>0){u.l-=dt;u.v.y-=9*dt;m.position.addScaledVector(u.v,dt);if(m.position.y<.24){m.position.y=.24;u.v.y*=-.3;u.v.x*=.6;u.v.z*=.6}if(u.l<=0)m.visible=false}});flash.intensity=Math.max(0,flash.intensity-dt*12);{const cr=craftable();apBowl.visible=apCon.visible=apDome.visible=cr;if(cr){const gap=.5*(1-Math.min(1,prog/100));apDome.position.y=1.97+gap;apCon.position.y=1.97+gap*.5;apDome.rotation.y=apBowl.rotation.y=Math.sin(S.t*.5)*.3}}
 saveT+=dt;if(saveT>5){saveT=0;save()}hud(z,can)}
-function hud(z,can){$('money').textContent=`💰 $${fmt(S.money)}`;$('prod').innerHTML=`MONSTER BALL<br>${fmt(S.total)} / ${fmt(GOAL)}`;
+function hud(z,can){$('money').textContent=`💰 $${fmt(S.money)}`;$('prod').innerHTML=`MONSTER BALL · ${BT[Math.min(3,lv('ball'))].n}<br>${fmt(S.total)} / ${fmt(GOAL)}`;
 $('bag').textContent=`🎒 ${carried()}/${cap()} ${S.bag.map((v,i)=>v?PT[i][0]+v:'').join(' ')}${S.ball?' ⚪'+S.ball:''}`;
 $('goal').textContent=lv('auto')?`목표: 100만 개! (${rate().toFixed(1)}/초)`:`목표: 첫 업그레이드 구매`;
 const lab={pile:'재료 1개 집기',bench:S.bag.some(v=>v)?'재료 내려놓기':(S.bb?'몬스터볼 집기':'작업대'),ship:S.ball?'판매하기':'출하 장소',comp:'업그레이드'};
 const p=$('prompt');if(z){p.style.display='block';p.textContent=`[E] ${lab[z]}${z==='bench'?` (재료 ${S.bench.map(v=>Math.floor(v)).join('/')} 완성품 ${S.bb} 진행 ${Math.floor(prog)}%)${craftable()&&!nearAnvil()?' ▶모루에 가까이':''}`:''}`}else p.style.display='none';
 $('tut').textContent=tutStep<5?TUT[tutStep]:'';$('tut').style.display=tutStep<5?'block':'none'}
-visuals();requestAnimationFrame(loop);
+applyTier();visuals();requestAnimationFrame(loop);
 addEventListener('beforeunload',save);document.addEventListener('visibilitychange',save);
 </script></body></html>
