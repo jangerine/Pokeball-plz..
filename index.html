@@ -122,6 +122,9 @@ const an=new THREE.Group(),am=new THREE.MeshStandardMaterial({color:0x15171a,rou
 [[.55,.2,.34,.1],[.3,.2,.24,.3],[.85,.16,.36,.48]].forEach(a=>{const m=new THREE.Mesh(new THREE.BoxGeometry(a[0],a[1],a[2]),am);m.position.y=a[3];m.castShadow=m.receiveShadow=true;an.add(m)});
 const horn=new THREE.Mesh(new THREE.ConeGeometry(.18,.5,10),am);horn.rotation.z=-Math.PI/2;horn.position.set(.65,.48,0);horn.castShadow=true;an.add(horn);
 an.position.set(-.9,1.11,-4.4);sc.add(an);const apBowl=part(2,1),apCon=part(1,1),apDome=part(0,1);[apBowl,apCon,apDome].forEach(m=>{m.position.set(-.95,1.97,-4.4);m.visible=false;sc.add(m)});
+// highlight shells
+const HL={};function mkHL(key,cx,cy,cz,w,h,d){const g=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:0xffe27a,transparent:true,opacity:.16,depthWrite:false}));g.position.set(cx,cy,cz);g.add(new THREE.LineSegments(new THREE.EdgesGeometry(g.geometry),new THREE.LineBasicMaterial({color:0xffe27a})));g.visible=false;g.userData.key=key;sc.add(g);HL[key]=g}
+[0,1,2].forEach(i=>mkHL('pile'+i,4.4+i*2,.45,10,1.8,.95,1.8));mkHL('bench',.05,.95,-4.4,3.1,1.5,1.25);mkHL('ship',6,.5,-6,3.8,1,3.8);mkHL('comp',-6,1.55,-8.5,2.1,2.7,1.2);
 // drab props
 const ps=label('PRODUCE FOR THE NATION','#7a2a26','#e0d8a8',2.4,1.5,22);ps.position.set(-3.6,2.9,-8.7);sc.add(ps);
 const ps2=label('QUOTA = DUTY','#3a4a5a','#e0d8a8',1.6,1,26);ps2.position.set(4.2,2.8,-8.7);sc.add(ps2);
@@ -171,6 +174,7 @@ if(touch){['joy','bE','bH'].forEach(i=>$(i).style.display='block')}
 addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='KeyF')toggleFS();if(e.code==='KeyE')act();if(e.code==='Escape'&&menuOpen)openMenu(false);});
 addEventListener('keyup',e=>keys[e.code]=0);
 $('c').addEventListener('click',()=>{if(!touch&&document.pointerLockElement!==$('c')){$('c').requestPointerLock&&$('c').requestPointerLock();return}if(!touch)hit()});
+const mpos=new THREE.Vector2(),rc=new THREE.Raycaster();let hov=false;addEventListener('mousemove',e=>{mpos.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);hov=true});$('c').addEventListener('mouseleave',()=>{hov=false});
 addEventListener('mousemove',e=>{if(document.pointerLockElement===$('c')){yaw-=e.movementX*.0025;pitch=Math.max(-1.4,Math.min(1.4,pitch-e.movementY*.0025))}});
 let jid=null,lid=null,lx=0,ly=0;
 addEventListener('touchstart',e=>{for(const t of e.changedTouches){const el=document.elementFromPoint(t.clientX,t.clientY);if(menuOpen||(el&&el.closest('.btn,#menu,#end')))continue;
@@ -200,6 +204,7 @@ else if(z==='bench'){let d=0;for(let k=0;k<3;k++){S.bench[k]+=S.bag[k];d+=S.bag[
 else if(z==='ship'){if(S.ball){S.money+=S.ball*price();S.ball=0;sfx('coin');tut(4)}}
 else if(z==='comp')openMenu(true)}
 function craftable(){return S.bench.every(v=>v>0)}
+function pickK(){let k=[0,1,2].find(i=>aim(4.4+i*2,.5,10,.9,6.5)&&S.pile[i]>=1);if(k===undefined)for(let j=0;j<3;j++)if(S.pile[j]>=1&&(k===undefined||S.bag[j]<S.bag[k]))k=j;return k}
 function nearAnvil(){return Math.hypot(px+.9,pz+4.4)<2.8}
 function hit(){if(menuOpen||hs>=0||zone()!=='bench'||!craftable()||!nearAnvil())return;hs=0;pend=Math.abs(gp-.5)<.15?1:0}
 function impact(){if(!craftable())return;const ok=pend;let pts=ok?34:0;if(ok){burst(14,0xffb030);burst(6,0xfff0a0);flash.intensity=2.5}else burst(4,0x888880);shake=.03;kick=1;pts*=(1+.25*lv('hammer'))/[1,1.25,1.6,2][Math.min(3,lv('ball'))];prog+=pts;sfx(ok?'hitG':'hitB');
@@ -222,7 +227,7 @@ truckT+=dt;const cyc=truckT%24;if(cyc<6){truck.position.x=-40+cyc/6*(46)}else if
 if(cyc<1)truck.dropped=false;
 crateItems.forEach((a,i)=>a.forEach((m,j)=>m.visible=j<Math.min(12,Math.ceil(S.pile[i]))));
 // gauge
-const z=zone(),can=z==='bench'&&craftable()&&nearAnvil();gp+=gd*dt*(1.1+Math.min(.6,lv('hammer')*.05));if(gp>1){gp=1;gd=-1}if(gp<0){gp=0;gd=1}
+const z=zone(),can=z==='bench'&&craftable()&&nearAnvil();let hk=null;if(z==='pile'){const k=pickK();hk=k===undefined?null:'pile'+k}else if(z)hk=z;if(!touch&&hov&&document.pointerLockElement!==$('c')&&!menuOpen){rc.setFromCamera(mpos,cam);const hh=rc.intersectObjects(Object.values(HL),false);if(hh.length&&hh[0].distance<10)hk=hh[0].object.userData.key}for(const k in HL){const on=k===hk;HL[k].visible=on;if(on)HL[k].material.opacity=.14+.08*Math.sin(S.t*6)}$('cross').style.background=hk?'#ffe27a':'#fff';$('cross').style.transform=hk?'scale(1.8)':'none';gp+=gd*dt*(1.1+Math.min(.6,lv('hammer')*.05));if(gp>1){gp=1;gd=-1}if(gp<0){gp=0;gd=1}
 $('gauge').style.display=can?'block':'none';$('mk').style.left=`calc(${gp*100}% - 3px)`;
 // swing
 if(hs>=0){const hp=hs;hs+=dt;if(hp<.26&&hs>=.26)impact();const L=(a,b,k)=>a+(b-a)*k;let rx,x,y,z;if(hs<.15){const k=hs/.15,e=k*k*(3-2*k);rx=L(-.25,.55,e);x=L(.3,.28,e);y=L(-.2,-.1,e);z=L(-.55,-.48,e)}else if(hs<.26){const k=(hs-.15)/.11,e=k*k;rx=L(.55,-1.3,e);x=L(.28,.12,e);y=L(-.1,-.26,e);z=L(-.48,-.72,e)}else if(hs<.62){const k=(hs-.26)/.36,e=1-(1-k)*(1-k);rx=L(-1.3,-.25,e);x=L(.12,.3,e);y=L(-.26,-.2,e);z=L(-.72,-.55,e)}else{hs=-1;rx=-.25;x=.3;y=-.2;z=-.55}hand.rotation.x=rx;hand.position.set(x,y,z)}else{hand.rotation.x=-.25;hand.position.set(.3,-.2,-.55)}
