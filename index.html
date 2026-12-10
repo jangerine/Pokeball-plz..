@@ -141,7 +141,13 @@ const crateT=tex(64,64,(g,w,h)=>{g.fillStyle='#8a6a40';g.fillRect(0,0,w,h);g.str
 const crateItems=[0,1,2].map(i=>{const x=4.4+i*2;tbox(1.6,.1,1.6,crateT,x,.05,10);tbox(1.6,.7,.1,crateT,x,.4,10.75);tbox(1.6,.7,.1,crateT,x,.4,9.25);tbox(.1,.7,1.4,crateT,x-.75,.4,10);tbox(.1,.7,1.4,crateT,x+.75,.4,10);const a=[];for(let c=0;c<4;c++)for(let r=0;r<3;r++){const m=part(i,.5);m.position.set(x+(c-1.5)*.34,[.1,.16,.25][i],10+(r-1)*.42);m.rotation.y=c*1.3+r;sc.add(m);a.push(m)}return a});
 const truck=new THREE.Group();box(2.4,2.4,4.2,0xffffff,0,1.9,-.6,truck);box(2.42,.4,4.2,0xee3333,0,1.2,-.6,truck);box(2.2,1.7,1.7,0xee3333,0,1.55,2.3,truck);box(2,.7,.1,0x9fe0ff,0,2.1,3.17,truck);box(.4,.25,.1,0xffee88,-.7,1,3.2,truck);box(.4,.25,.1,0xffee88,.7,1,3.2,truck);box(2.5,.3,5.6,0x333,0,.6,.5,truck);[[-1.25,-1.5],[1.25,-1.5],[-1.25,2.2],[1.25,2.2]].forEach(p=>{cyl(.5,.4,0x111,p[0],.5,p[1],truck,1);cyl(.22,.42,0xcccccc,p[0],.5,p[1],truck,1)});truck.rotation.y=Math.PI/2;truck.position.set(-40,0,15);sc.add(truck);
 // hand + hammer
-const hand=new THREE.Group();cyl(.035,.6,0x8a5a2b,0,-.1,0,hand);cyl(.1,.42,0x9aa0a8,0,.22,0,hand,1);cyl(.13,.06,0x555b63,-.21,.22,0,hand,1);cyl(.13,.06,0x555b63,.21,.22,0,hand,1);sph(.1,0xffd2a8,0,-.36,0,hand);cyl(.1,.3,0xee3333,0,-.56,0,hand);hand.position.set(.35,-.35,-.6);cam.add(hand);
+const hand=new THREE.Group();const cz=(r,h,c,x,y,z)=>{const m=cyl(r,h,c,x,y,z,hand);m.rotation.x=Math.PI/2;return m};
+cyl(.03,.74,0x9a6a38,0,0,0,hand);cyl(.037,.3,0x2e2a26,0,-.14,0,hand);
+box(.1,.13,.22,0x8d939a,0,.4,0,hand);cz(.066,.08,0x7a8088,0,.4,-.15);cz(.074,.02,0x6a7078,0,.4,-.11);
+const claw=new THREE.Mesh(new THREE.ConeGeometry(.05,.24,8),M(0x8d939a));claw.rotation.x=Math.PI/2;claw.scale.set(.6,1,1.5);claw.position.set(0,.4,.22);claw.castShadow=true;hand.add(claw);
+const gl=sph(.085,0xe0b890,0,-.12,0,hand);gl.scale.set(1,.9,1.05);[-.06,-.02,.02,.06].forEach(x=>sph(.032,0xe0b890,x,-.1,.07,hand));sph(.03,0xe0b890,.075,-.04,-.03,hand);
+cyl(.075,.7,0xb3342f,0,-.55,.02,hand);
+hand.position.set(.3,-.2,-.55);cam.add(hand);
 const carry=box(.2,.2,.2,0xffffff,-.35,-.3,-.6,cam);carry.visible=false;
 function ball(r){const g=new THREE.Group(),P=(geo,c)=>new THREE.Mesh(geo,M(c)),k=P(new THREE.SphereGeometry(r*.2,10,8),0xffffff),q=P(new THREE.TorusGeometry(r*.22,r*.05,6,12),0x222222);k.position.z=r*.98;q.position.z=r*.96;g.add(P(new THREE.SphereGeometry(r,18,10,0,6.2832,0,1.5708),0xee3333),P(new THREE.SphereGeometry(r,18,10,0,6.2832,1.5708,1.5708),0xf6f6f6),P(new THREE.CylinderGeometry(r*1.01,r*1.01,r*.12,18),0x222222),k,q);return g}
 const heldParts=[0,1,2].map(k=>{const m=part(k,.9);m.position.set(-.35,-.3,-.6);m.visible=false;cam.add(m);return m});const heldBall=ball(.13);heldBall.position.set(-.35,-.3,-.6);heldBall.visible=false;cam.add(heldBall);
@@ -211,7 +217,7 @@ crateItems.forEach((a,i)=>a.forEach((m,j)=>m.visible=j<Math.min(12,Math.ceil(S.p
 const z=zone(),can=z==='bench'&&craftable();gp+=gd*dt*(1.1+Math.min(.6,lv('hammer')*.05));if(gp>1){gp=1;gd=-1}if(gp<0){gp=0;gd=1}
 $('gauge').style.display=can?'block':'none';$('mk').style.left=`calc(${gp*100}% - 3px)`;
 // swing
-swing=Math.max(0,swing-dt*5);hand.rotation.x=-swing*1.1;hand.position.y=-.35-swing*.1;
+swing=Math.max(0,swing-dt*5);hand.rotation.x=-.25-swing*1.1;hand.position.y=-.2-swing*.1;hand.position.z=-.55-swing*.12;
 carry.visible=false;const fk=S.ball?-1:S.bag.findIndex(v=>v>0);heldParts.forEach((m,k)=>{m.visible=k===fk;m.rotation.y=S.t*2});heldBall.visible=S.ball>0;heldBall.rotation.y=S.t*2;benchBalls.forEach((b,i)=>{b.visible=i<Math.min(6,Math.floor(S.bb));b.rotation.y=S.t+i});carry.material.color.setHex(S.ball?0xff4444:PC[S.bag.findIndex(v=>v>0)]||0xffffff);
 // supply & auto
 if(lv('supply')){for(let k=0;k<3;k++){const m=Math.min(S.pile[k],dt*3+ (S.pile[k]>50?5:0));if(m>0){S.pile[k]-=m;S.bench[k]+=m}}}
